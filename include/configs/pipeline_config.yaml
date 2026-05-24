@@ -1,0 +1,63 @@
+pipelines:
+  - name: payments_etl
+    description: "Extract payment transactions and load to warehouse"
+    schedule: "@hourly"
+    owner: data-engineering
+    tags: ["payments", "etl", "dynamic"]
+    catchup: false
+    max_active_runs: 1
+    retries: 3
+    retry_delay_minutes: 5
+    alert_emails:
+      - data-alerts@company.com
+    sources:
+      - name: payment_api
+        type: rest_api
+        connection_id: payments_api
+        endpoint: /v2/transactions
+      - name: merchant_db
+        type: postgres
+        connection_id: merchant_postgres
+        query: "SELECT * FROM merchants WHERE updated_at > '{{ ds }}'"
+    transforms:
+      - name: clean_payments
+        source: payment_api
+        logic: "deduplicate, validate amounts, normalize currencies"
+      - name: enrich_merchants
+        source: merchant_db
+        logic: "join with categories, compute risk scores"
+    targets:
+      - table: fact_payments
+        schema: warehouse
+        mode: append
+        partition_by: transaction_date
+      - table: dim_merchants
+        schema: warehouse
+        mode: upsert
+        key: merchant_id
+
+  - name: user_events_etl
+    description: "Process user clickstream events"
+    schedule: "*/30 * * * *"
+    owner: data-engineering
+    tags: ["clickstream", "etl", "dynamic"]
+    catchup: false
+    max_active_runs: 2
+    retries: 2
+    retry_delay_minutes: 3
+    alert_emails:
+      - data-alerts@company.com
+    sources:
+      - name: kinesis_events
+        type: kinesis
+        connection_id: aws_kinesis
+        stream: user-clickstream
+    transforms:
+      - name: sessionize
+        source: kinesis_events
+        logic: "group by session_id, compute duration, page_count"
+    targets:
+      - table: fact_sessions
+        schema: warehouse
+        mode: append
+        partition_by: event_date

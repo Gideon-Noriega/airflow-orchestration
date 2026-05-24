@@ -1,0 +1,11 @@
+{
+  "data_warehouse_schema": "warehouse",
+  "raw_schema": "raw",
+  "s3_data_bucket": "s3://company-data-lake",
+  "s3_models_bucket": "s3://company-ml-models",
+  "slack_webhook_url": "https://hooks.slack.com/services/XXX/YYY/ZZZ",
+  "quality_alert_channel": "#data-quality-alerts",
+  "ml_alert_channel": "#ml-ops-alerts",
+  "max_backfill_days": "365",
+  "fraud_model_version": "v12"
+}
